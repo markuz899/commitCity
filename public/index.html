@@ -137,6 +137,40 @@
         color: var(--accent);
         font-weight: 600;
       }
+      #results {
+        max-height: 42vh;
+        margin: 0 0 16px;
+        padding: 0;
+        overflow: auto;
+        list-style: none;
+      }
+      #results:empty,
+      #results:not(:empty) + .samples {
+        display: none;
+      }
+      #results button {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        padding: 10px 8px;
+        border: 0;
+        border-bottom: 1.5px solid var(--line);
+        background: none;
+        color: inherit;
+        font-weight: 600;
+        text-align: left;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+      }
+      #results button:hover {
+        background: var(--line);
+      }
+      #results span {
+        flex: none;
+        font-weight: 400;
+        color: var(--soft);
+      }
       .samples {
         display: flex;
         flex-wrap: wrap;
@@ -727,6 +761,7 @@
         <button id="go">Costruisci la città</button>
       </form>
       <p id="status" role="status"></p>
+      <ul id="results"></ul>
       <div class="samples">
         <span>Prova con</span>
         <button type="button" data-repo="https://github.com/expressjs/express">express</button>
@@ -819,14 +854,12 @@
       <p id="rate"></p>
     </form>
 
-    <datalist id="gallery"></datalist>
     <dialog id="rival" aria-labelledby="rival-title">
       <form id="rival-form">
         <h2 id="rival-title">Scegli la città sfidante</h2>
         <label for="rival-link">Link GitHub o GitLab, oppure nome utente</label>
         <input
           id="rival-link"
-          list="gallery"
           required
           autocomplete="off"
           autocapitalize="off"

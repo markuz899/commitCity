@@ -1,8 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assignDistricts, commitKind, dropMerges, parseLog, parseRepoUrl } from "./git.js";
-import { mergeCities, parseUser } from "./metropolis.js";
+import { parseLog } from "./git.js";
 import { layoutCity } from "./public/layout.js";
+import { loadRemote } from "./public/remote.js";
+import {
+  assignDistricts,
+  commitKind,
+  dropMerges,
+  mergeCities,
+  parseRepoUrl,
+  parseUser,
+} from "./public/repo.js";
 import { computeRisk, planTour, seasonAt, trackWeather } from "./public/story.js";
 
 test("riconosce i link validi", () => {
@@ -194,4 +202,41 @@ test("ogni quartiere ha un solo simbolo e la fontana sta su un lotto libero", ()
     );
     assert.equal(taken, false);
   }
+});
+
+test("online: cartelle, merge e release arrivano dalle API", async (t) => {
+  const commit = (sha, message, parents = 1) => ({
+    sha,
+    parents: Array(parents).fill({}),
+    commit: {
+      message,
+      author: { name: "Ada", date: `2026-01-0${sha[0]}T10:00:00Z` },
+      committer: { date: `2026-01-0${sha[0]}T10:00:00Z` },
+    },
+  });
+  const all = [
+    commit("4d", "Merge", 2),
+    commit("3c", "fix: menu\n\ndettagli"),
+    commit("2b", "nuova pagina"),
+    commit("1a", "inizio", 0),
+  ];
+  const byPath = { src: [all[1], all[2]], docs: [all[1], all[3]] };
+  t.mock.method(globalThis, "fetch", async (link) => {
+    const url = new URL(link);
+    const path = url.searchParams.get("path");
+    let body = path ? byPath[path] : all;
+    if (url.pathname.endsWith("/tags")) body = [{ name: "v1", commit: { sha: "4d" } }];
+    if (url.pathname.includes("/git/trees/")) {
+      body = { tree: ["src", "docs"].map((name) => ({ path: name, type: "tree" })) };
+    }
+    return Response.json(body);
+  });
+  const city = await loadRemote("https://github.com/a/b");
+  const facts = city.commits.map(({ subject, kind, district }) => [subject, kind, district]);
+  assert.deepEqual(facts, [
+    ["inizio", "origin", "docs"],
+    ["nuova pagina", "build", "src"],
+    ["fix: menu", "release", "src"],
+  ]);
+  assert.deepEqual(city.links, [{ between: ["docs", "src"], count: 1 }]);
 });

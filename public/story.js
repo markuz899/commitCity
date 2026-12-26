@@ -38,7 +38,7 @@ function busiestDay(commits) {
 }
 
 /** Le tappe della visita guidata, in ordine di tempo; ognuna punta a un commit. */
-export function planTour({ commits, districts, risk, partial }) {
+export function planTour({ commits, districts, risk, partial, rough }) {
   const last = commits.length - 1;
   const stops = [];
   const add = (index, title, text, district) => {
@@ -63,7 +63,7 @@ export function planTour({ commits, districts, risk, partial }) {
     (best, { files }, i) => (files > commits[best].files ? i : best),
     0,
   );
-  if (biggest > 0) {
+  if (biggest > 0 && !rough) {
     const { files, subject } = commits[biggest];
     add(
       biggest,

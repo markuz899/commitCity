@@ -1,5 +1,6 @@
 import { cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
-import { loadCity, parseRepoUrl } from "./git.js";
+import { loadCity } from "./git.js";
+import { parseRepoUrl } from "./public/repo.js";
 
 /** Prepara in _site la versione statica: la stessa app, con le città di cities.json già pronte. */
 const SITE = "_site";

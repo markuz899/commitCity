@@ -1,23 +1,12 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
-import { HOSTS, loadCity, parseRepoUrl, RepoError } from "./git.js";
+import { loadCity } from "./git.js";
+import { mergeCities, parseRepoUrl, RepoError } from "./public/repo.js";
 
 const run = promisify(execFile);
 const MAX_REPOS = 24;
 const COMMITS_PER_REPO = 400;
 const PARALLEL = 6;
-
-/** Riconosce "nome", "github.com/nome" o "gitlab.com/nome"; altrimenti restituisce null. */
-export function parseUser(input) {
-  const text = String(input ?? "").trim();
-  const match = /^(?:(?:https?:\/\/)?(?:www\.)?([\w-]+\.com)\/)?@?([a-z\d][\w.-]*)\/?$/i.exec(text);
-  if (!match) return null;
-  const host = (match[1] ?? "github.com").toLowerCase();
-  const user = match[2];
-  // Senza host un punto fa pensare a un indirizzo, non a un nome utente.
-  if (!HOSTS.includes(host) || (!match[1] && user.includes("."))) return null;
-  return { host, user, web: `https://${host}/${user}` };
-}
 
 async function getJson(url) {
   let response;
@@ -64,23 +53,6 @@ async function listRepos({ host, user }) {
     (await getJson(`https://gitlab.com/api/v4/users/${name}/projects?${query}`)) ??
     (await getJson(`https://gitlab.com/api/v4/groups/${name}/projects?${query}`));
   return list?.filter((project) => !project.forked_from_project).map(({ web_url }) => web_url);
-}
-
-/** Unisce più repo in una città sola: ogni repo è un quartiere, i commit restano in ordine. */
-export function mergeCities(cities) {
-  const short = ({ name }) => name.split("/").at(-1);
-  const commits = cities
-    .flatMap((city) => city.commits.map((commit) => ({ ...commit, district: short(city) })))
-    .sort((a, b) => Date.parse(a.date) - Date.parse(b.date));
-  commits.forEach((commit, index) => {
-    if (index && commit.kind === "origin") commit.kind = "build";
-  });
-  return {
-    commits,
-    links: [],
-    partial: cities.some(({ partial }) => partial),
-    bases: Object.fromEntries(cities.map((city) => [short(city), city.commitBase])),
-  };
 }
 
 export async function loadMetropolis(target) {

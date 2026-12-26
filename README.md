@@ -2,7 +2,7 @@
 
 La storia di una repo diventa una città 3D: ogni commit è un edificio, ogni cartella un quartiere.
 
-**[Apri la galleria online](https://markuz899.github.io/commitCity/)**
+**[Provala online](https://markuz899.github.io/commitCity/)**
 
 ![Una strada della città al tramonto, controsole](images/controsole.jpg)
 
@@ -39,9 +39,16 @@ risponde solo su localhost: non esporlo in rete, o chiunque potrebbe leggerle.
 
 ## La galleria online
 
-GitHub Pages ospita solo file statici, quindi online si visitano le repo elencate in
-[cities.json](cities.json). Per aggiungerne una pubblica, inserisci il link e fai push: una GitHub
-Action ricostruisce il sito, e lo aggiorna comunque ogni lunedì.
+Online si può cercare una repo GitHub per nome, o incollare il link di qualsiasi repo pubblica. GitHub Pages ospita solo
+file statici, quindi è il browser a leggere la storia dalle API di GitHub e GitLab, con qualche limite:
+
+- la città copre gli ultimi 500 commit (100 per repo con un nome utente);
+- le API non dicono quanti file tocca un commit, quindi l'altezza dei palazzi è una stima;
+- GitHub concede 60 richieste all'ora per visitatore, cioè circa 3 o 4 città nuove.
+
+Le repo elencate in [cities.json](cities.json) sono invece già pronte e complete. Per aggiungerne una
+pubblica, inserisci il link e fai push: una GitHub Action ricostruisce il sito, e lo aggiorna comunque
+ogni lunedì.
 
 ## Sviluppo
 

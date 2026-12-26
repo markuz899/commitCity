@@ -7,6 +7,8 @@ import { createHunt } from "./hunt.js";
 import { createLife } from "./life.js";
 import { createRecorder, download, drawCard, makeCanvas } from "./share.js";
 import { createSky, MOODS } from "./sky.js";
+import { loadRemote, searchRepos } from "./remote.js";
+import { parseRepoUrl, parseUser } from "./repo.js";
 import { season } from "./season.js";
 import { planTour, seasonAt, trackWeather } from "./story.js";
 import { createStreet } from "./street.js";
@@ -491,15 +493,18 @@ function visitNext() {
 
 function describe({ town, index }) {
   const { author, date, files, district, kind, tags } = town.commits[index];
-  const size = files === 1 ? "1 file modificato" : `${formatCount(files)} file modificati`;
+  const changed = files === 1 ? "1 file modificato, " : `${formatCount(files)} file modificati, `;
+  // Online il numero di file è una stima che serve solo all'altezza: non si dichiara.
+  const size = town.rough ? "" : changed;
   const special = {
     origin: "Primo commit della repo. ",
-    build: town.buildings[index].landmark ? "Il commit più grande del quartiere. " : "",
+    build:
+      town.buildings[index].landmark && !town.rough ? "Il commit più grande del quartiere. " : "",
     release: `Release ${tags?.slice(0, 3).join(", ")}. `,
   }[kind];
   return {
     who: `${author}, ${formatDate(date)}`,
-    what: `${special ?? ""}${size}, quartiere ${district}`,
+    what: `${special ?? ""}${size}quartiere ${district}`,
   };
 }
 
@@ -739,34 +744,48 @@ function showIntro() {
 
 // ---------- Caricamento e indirizzi ----------
 
-/** Nella versione online non c'è un server: le città sono file già pronti (vedi pages.js). */
+/** Nella versione online non c'è un server: alcune città sono file già pronti (vedi pages.js). */
 const online = JSON.parse($("cities")?.textContent ?? "null");
+const KEEP_MS = 12 * 60 * 60 * 1000;
 
-const plainLink = (link) =>
-  link
-    .trim()
-    .toLowerCase()
-    .replace(/^(https?:\/\/)?(www\.)?/, "")
-    .replace(/(\.git)?\/*$/, "");
+/** Le altre arrivano dalle API pubbliche, che sono contate: le tengo da parte per mezza giornata. */
+async function loadOnline(link) {
+  const target = parseUser(link) ?? parseRepoUrl(link);
+  const web = target.web.toLowerCase();
+  const ready = online.find((city) => city.web.toLowerCase() === web);
+  if (ready) return (await fetch(ready.file)).json();
 
-function onlineCity(link) {
-  const city = online.find(({ web }) => plainLink(web) === plainLink(link));
-  if (city) return city.file;
-  throw new Error("Questa città non è nella galleria. Per costruirla avvia Commit City da te.");
+  const key = `city:${web}`;
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (saved && Date.now() - saved.at < KEEP_MS) return saved.city;
+  } catch {
+    // Memoria negata o illeggibile: si chiede di nuovo.
+  }
+  const city = await loadRemote(link);
+  try {
+    const old = Object.keys(localStorage).filter((name) => name.startsWith("city:"));
+    // ponytail: tengo solo le ultime città viste, senza ordine d'uso.
+    if (old.length > 7) old.forEach((name) => localStorage.removeItem(name));
+    localStorage.setItem(key, JSON.stringify({ at: Date.now(), city }));
+  } catch {
+    // Spazio finito: la città si vede lo stesso.
+  }
+  return city;
 }
 
 function openGallery() {
-  $("form").hidden = true;
   const source = document.createElement("a");
   source.href = "https://github.com/markuz899/commitCity";
   source.textContent = "avvia Commit City sul tuo computer";
   $("lead").replaceChildren(
-    "Ogni commit è un edificio: scegli una repo e cammina nella sua città. Per le tue, anche private, ",
+    "Cerca una repo pubblica e cammina nella città dei suoi ultimi 500 commit. ",
+    "Per la storia completa e le repo private, ",
     source,
     ".",
   );
   const label = document.createElement("span");
-  label.textContent = "Scegli una città";
+  label.textContent = "Prova con";
   const buttons = online.map(({ web, name }) => {
     const button = document.createElement("button");
     button.type = "button";
@@ -775,17 +794,57 @@ function openGallery() {
     return button;
   });
   document.querySelector(".samples").replaceChildren(label, ...buttons);
-  $("gallery").replaceChildren(...online.map(({ web }) => new Option("", web)));
-  document.querySelector('label[for="rival-link"]').textContent = "Una repo della galleria";
+  document.querySelector('label[for="link"]').textContent = "Nome della repo, utente o link";
+  $("link").placeholder = "Per esempio: react";
+  $("go").textContent = "Cerca";
 }
 if (online) openGallery();
 
+/** Un link o "utente/progetto" apre la città; qualsiasi altra parola è una ricerca. */
+async function searchOrLoad(text) {
+  $("results").replaceChildren();
+  if (/^[\w-]+\/[\w.-]+$/.test(text)) return load([`https://github.com/${text}`]);
+  if (/[/:]/.test(text)) return load([text]);
+
+  const mine = ++request;
+  $("go").disabled = true;
+  $("status").className = "";
+  $("status").textContent = "Cerco…";
+  try {
+    const found = await searchRepos(text);
+    if (mine !== request) return;
+    const option = (title, detail, link) => {
+      const button = document.createElement("button");
+      const note = document.createElement("span");
+      button.type = "button";
+      note.textContent = detail;
+      button.append(title, note);
+      button.onclick = () => load([link]);
+      const item = document.createElement("li");
+      item.append(button);
+      return item;
+    };
+    const items = found.map(({ name, stars, web }) =>
+      option(name, `${formatCount(stars)} stelle`, web),
+    );
+    if (parseUser(text)) items.push(option(`Utente ${text}`, "tutte le sue repo", text));
+    $("results").replaceChildren(...items);
+    $("status").textContent = found.length ? "" : "Nessuna repo con questo nome su GitHub.";
+  } catch (error) {
+    if (mine !== request) return;
+    $("status").className = "error";
+    $("status").textContent = error.message;
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
 async function fetchCity(link) {
+  if (online) return loadOnline(link);
   let response;
   try {
-    response = await fetch(online ? onlineCity(link) : `api/city?repo=${encodeURIComponent(link)}`);
-  } catch (error) {
-    if (online) throw error;
+    response = await fetch(`api/city?repo=${encodeURIComponent(link)}`);
+  } catch {
     throw new Error("Il server non risponde. È acceso?");
   }
   const data = await response.json();
@@ -1216,7 +1275,9 @@ function resize() {
 
 $("form").onsubmit = (event) => {
   event.preventDefault();
-  load([$("link").value]);
+  const text = $("link").value.trim();
+  if (online) searchOrLoad(text);
+  else load([text]);
 };
 document.querySelectorAll("[data-repo]").forEach((button) => {
   button.onclick = () => {

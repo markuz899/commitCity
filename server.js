@@ -1,8 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { fileURLToPath } from "node:url";
-import { loadCity, parseRepoUrl, RepoError } from "./git.js";
-import { loadMetropolis, parseUser } from "./metropolis.js";
+import { loadCity } from "./git.js";
+import { loadMetropolis } from "./metropolis.js";
+import { parseRepoUrl, parseUser, RepoError } from "./public/repo.js";
 
 const PORT = Number(process.env.PORT ?? 6400);
 const CACHE_MS = 10 * 60 * 1000;
@@ -17,6 +18,8 @@ const MODULES = [
   "life",
   "look",
   "rays",
+  "remote",
+  "repo",
   "season",
   "share",
   "sky",
