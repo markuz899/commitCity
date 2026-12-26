@@ -1,0 +1,883 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Commit City</title>
+    <meta
+      name="description"
+      content="La storia di una repo diventa una città 3D: ogni commit è un edificio."
+    />
+    <meta property="og:title" content="Commit City" />
+    <meta
+      property="og:description"
+      content="La storia di una repo diventa una città 3D: ogni commit è un edificio."
+    />
+    <meta
+      property="og:image"
+      content="https://markuz899.github.io/commitCity/images/controsole.jpg"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='%23c8553d' d='M1 15V7h4v8zm5 0V1h4v14zm5 0V5h4v10z'/></svg>"
+    />
+    <style>
+      :root {
+        --ink: #17323a;
+        --soft: #4d666d;
+        --panel: #f3f8f8;
+        --line: #17323a26;
+        --accent: #b5432b;
+        font-family: "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+        color: var(--ink);
+      }
+      body.night {
+        --ink: #eaf1f5;
+        --soft: #a9bcc8;
+        --panel: #16243a;
+        --line: #eaf1f52e;
+        --accent: #ffb45c;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        height: 100dvh;
+        overflow: hidden;
+        background: #b7d3da;
+      }
+      canvas {
+        position: fixed;
+        inset: 0;
+        display: block;
+        touch-action: none;
+      }
+      button,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      :focus-visible {
+        outline: 3px solid var(--accent);
+        outline-offset: 2px;
+      }
+      .panel {
+        position: fixed;
+        background: var(--panel);
+        border-radius: 10px;
+        color: var(--ink);
+      }
+
+      #intro {
+        left: clamp(16px, 6vw, 88px);
+        top: 50%;
+        translate: 0 -50%;
+        width: min(460px, calc(100vw - 32px));
+        padding: 32px;
+      }
+      h1 {
+        margin: 0 0 10px;
+        font-size: clamp(32px, 5vw, 46px);
+        line-height: 1.05;
+        letter-spacing: -0.02em;
+      }
+      #intro a {
+        color: inherit;
+      }
+      #intro p {
+        margin: 0 0 22px;
+        line-height: 1.5;
+        color: var(--soft);
+      }
+      label {
+        display: block;
+        margin-bottom: 6px;
+        font-weight: 600;
+      }
+      #link {
+        width: 100%;
+        padding: 13px 14px;
+        border: 1.5px solid var(--soft);
+        border-radius: 8px;
+        background: transparent;
+      }
+      #link::placeholder {
+        color: var(--soft);
+      }
+      #go {
+        width: 100%;
+        margin-top: 10px;
+        padding: 13px;
+        border: 0;
+        border-radius: 8px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+      }
+      body.night #go {
+        color: #17202e;
+      }
+      #go:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      #status {
+        min-height: 1.5em;
+        margin: 12px 0 0 !important;
+      }
+      #status.error {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .samples {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 6px 16px;
+      }
+      .samples button {
+        padding: 6px 0;
+        border: 0;
+        background: none;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+
+      #side {
+        left: 16px;
+        top: 16px;
+        width: 250px;
+        max-height: calc(100dvh - 140px);
+        padding: 16px;
+        overflow: auto;
+      }
+      #side h2 {
+        margin: 0 0 2px;
+        font-size: 18px;
+        overflow-wrap: anywhere;
+      }
+      #side p {
+        margin: 0 0 10px;
+        color: var(--soft);
+        font-size: 14px;
+      }
+      #search {
+        width: 100%;
+        margin-bottom: 4px;
+        padding: 8px 10px;
+        border: 1.5px solid var(--line);
+        border-radius: 7px;
+        background: transparent;
+        font-size: 14px;
+      }
+      #search::placeholder {
+        color: var(--soft);
+      }
+      #found:empty {
+        display: none;
+      }
+      .switch {
+        display: flex;
+        margin: 8px 0;
+        padding: 3px;
+        border-radius: 8px;
+        background: var(--line);
+      }
+      .switch button {
+        flex: 1;
+        padding: 6px;
+        border: 0;
+        border-radius: 6px;
+        background: none;
+        font-size: 14px;
+      }
+      .switch [aria-pressed="true"] {
+        background: var(--panel);
+        font-weight: 600;
+      }
+      #score {
+        width: 100%;
+        margin-bottom: 8px;
+        border-collapse: collapse;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #score th {
+        font-weight: 600;
+        text-align: right;
+        overflow-wrap: anywhere;
+        width: 34%;
+      }
+      #score td {
+        padding: 4px 0;
+        text-align: right;
+      }
+      #score td:first-child {
+        text-align: left;
+        color: var(--soft);
+      }
+      #score .ahead {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      #tools {
+        right: 16px;
+        top: 16px;
+        display: flex;
+        gap: 6px;
+        padding: 8px;
+      }
+      #tools button {
+        white-space: nowrap;
+      }
+      #tools #walk {
+        border-color: var(--accent);
+        color: var(--accent);
+        font-weight: 600;
+      }
+      button:disabled {
+        opacity: 0.6;
+        cursor: progress;
+      }
+      dialog {
+        width: min(420px, calc(100vw - 32px));
+        padding: 24px;
+        border: 0;
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--ink);
+      }
+      dialog::backdrop {
+        background: rgb(10 20 30 / 0.45);
+      }
+      dialog h2 {
+        margin: 0 0 14px;
+        font-size: 20px;
+      }
+      dialog p {
+        min-height: 1.4em;
+        margin: 10px 0;
+        font-size: 14px;
+      }
+      dialog p.error {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      dialog input {
+        width: 100%;
+        padding: 11px 12px;
+        border: 1.5px solid var(--soft);
+        border-radius: 8px;
+        background: transparent;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+      }
+      .row .main {
+        flex: 1;
+        padding: 10px;
+        border: 0;
+        border-radius: 7px;
+        background: var(--accent);
+        color: #fff;
+        font-weight: 600;
+      }
+      body.night .row .main {
+        color: #17202e;
+      }
+
+      #aim {
+        position: fixed;
+        left: 50%;
+        top: 50%;
+        width: 8px;
+        height: 8px;
+        margin: -4px;
+        border: 2px solid #17323a;
+        border-radius: 50%;
+        background: #fff;
+        pointer-events: none;
+      }
+      #sign {
+        left: 50%;
+        bottom: 32px;
+        translate: -50% 0;
+        width: min(460px, calc(100vw - 32px));
+        padding: 14px 18px;
+        pointer-events: none;
+        overflow-wrap: anywhere;
+      }
+      #sign strong {
+        display: block;
+        margin-bottom: 4px;
+        line-height: 1.35;
+      }
+      #sign span {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      #walkbar {
+        left: 16px;
+        top: 16px;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 12px;
+        font-size: 14px;
+      }
+      #guide {
+        left: 50%;
+        bottom: 104px;
+        translate: -50% 0;
+        width: min(540px, calc(100vw - 32px));
+        padding: 20px 24px;
+      }
+      #guide h2 {
+        margin: 0 0 6px;
+        font-size: 24px;
+        letter-spacing: -0.01em;
+        overflow-wrap: anywhere;
+      }
+      #guide p {
+        margin: 0 0 14px;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      #guide div {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      #guide-step {
+        flex: 1;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      #flight,
+      #score-bar {
+        right: 16px;
+        top: 16px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 14px 18px;
+        font-variant-numeric: tabular-nums;
+      }
+      #trail i {
+        display: inline-block;
+        color: var(--accent);
+        font-style: normal;
+        font-weight: 700;
+        font-size: 20px;
+        line-height: 1;
+      }
+      #ahead {
+        display: none;
+        right: 16px;
+        bottom: 150px;
+        width: 84px;
+        height: 84px;
+        border: 0;
+        border-radius: 50%;
+        font-weight: 600;
+        touch-action: none;
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      @media (pointer: coarse) {
+        #ahead {
+          display: block;
+        }
+      }
+
+      #districts {
+        margin: 0 0 8px;
+        padding: 0;
+        list-style: none;
+      }
+      #districts button {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        padding: 6px 4px;
+        border: 0;
+        border-radius: 5px;
+        background: none;
+        text-align: left;
+        font-size: 14px;
+      }
+      #districts button:hover {
+        background: var(--line);
+      }
+      #districts i {
+        flex: none;
+        width: 12px;
+        height: 12px;
+        border-radius: 3px;
+      }
+      #districts span {
+        flex: 1;
+        overflow-wrap: anywhere;
+      }
+      #districts b {
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--soft);
+      }
+      #districts [aria-pressed="true"] {
+        background: var(--line);
+        font-weight: 600;
+      }
+      #districts li.head {
+        margin-top: 8px;
+        padding: 4px;
+        font-size: 14px;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .plain {
+        padding: 8px 12px;
+        border: 1.5px solid var(--line);
+        border-radius: 7px;
+        background: none;
+        font-size: 14px;
+      }
+
+      #detail {
+        right: 16px;
+        top: 84px;
+        width: min(310px, calc(100vw - 32px));
+        padding: 16px;
+        overflow-wrap: anywhere;
+      }
+      #detail h2 {
+        margin: 0 28px 8px 0;
+        font-size: 17px;
+        line-height: 1.35;
+      }
+      #detail p {
+        margin: 0 0 6px;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      #detail a {
+        color: var(--accent);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      #close {
+        position: absolute;
+        right: 8px;
+        top: 8px;
+        width: 32px;
+        height: 32px;
+        border: 0;
+        background: none;
+        font-size: 20px;
+      }
+
+      #time {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px 16px;
+      }
+      #time input {
+        flex: 1;
+        min-width: 60px;
+        accent-color: var(--accent);
+      }
+      #date {
+        min-width: 8.5em;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+      #settings {
+        position: fixed;
+        inset: auto 16px 92px auto;
+        width: min(330px, calc(100vw - 32px));
+        max-height: calc(100dvh - 190px);
+        margin: 0;
+        padding: 18px;
+        overflow: auto;
+        border: 0;
+        border-radius: 10px;
+        background: var(--panel);
+        color: var(--ink);
+        box-shadow: 0 8px 30px rgb(10 20 30 / 0.28);
+      }
+      #settings h2 {
+        margin: 0 0 6px;
+        font-size: 17px;
+      }
+      #settings fieldset {
+        margin: 0 0 10px;
+        padding: 0 0 8px 14px;
+        border: 0;
+        border-bottom: 1.5px solid var(--line);
+      }
+      #settings fieldset:disabled {
+        opacity: 0.45;
+      }
+      #settings label {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 0;
+        padding: 7px 0;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+      }
+      #settings label.master {
+        font-size: 15px;
+        font-weight: 700;
+      }
+      #settings input {
+        appearance: none;
+        flex: none;
+        position: relative;
+        width: 38px;
+        height: 22px;
+        margin: 0;
+        border-radius: 11px;
+        background: var(--soft);
+        cursor: inherit;
+        transition: background 0.15s;
+      }
+      #settings input::after {
+        content: "";
+        position: absolute;
+        left: 3px;
+        top: 3px;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: #fff;
+        transition: translate 0.15s;
+      }
+      #settings input:checked {
+        background: var(--accent);
+      }
+      #settings input:checked::after {
+        translate: 16px 0;
+      }
+      #settings select {
+        padding: 6px 8px;
+        border: 1.5px solid var(--line);
+        border-radius: 7px;
+        background: var(--panel);
+        color: inherit;
+        font: inherit;
+      }
+      #settings p {
+        margin: 6px 0 0;
+        font-size: 13px;
+        color: var(--soft);
+      }
+      #flight span {
+        min-width: 6.5em;
+      }
+      #forecast:empty {
+        display: none;
+      }
+      #play {
+        min-width: 86px;
+      }
+
+      #labels {
+        position: fixed;
+        inset: 0;
+        overflow: hidden;
+        pointer-events: none;
+      }
+      #labels span {
+        position: absolute;
+        left: 0;
+        top: 0;
+        padding: 3px 8px;
+        border-radius: 5px;
+        background: var(--panel);
+        color: var(--ink);
+        font-size: 13px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      #labels .release {
+        background: #ff5a36;
+        color: #2a0d05;
+      }
+      #labels .risk {
+        background: #2a1512;
+        color: #ffb38a;
+      }
+      #labels .cloud {
+        background: #7c5cff;
+        color: #fff;
+      }
+      #labels .first {
+        background: #8a5a22;
+        color: #fff;
+      }
+      #tip {
+        max-width: 280px;
+        padding: 7px 10px;
+        font-size: 13px;
+        pointer-events: none;
+        left: 0;
+        top: 0;
+      }
+
+      @media (max-width: 720px) {
+        #intro {
+          left: 16px;
+          padding: 24px;
+        }
+        #help {
+          display: none;
+        }
+        #side {
+          width: auto;
+          right: 16px;
+          max-height: 34dvh;
+        }
+        #districts,
+        .switch {
+          display: none;
+        }
+        #tools {
+          left: 16px;
+          top: auto;
+          bottom: 90px;
+          overflow-x: auto;
+        }
+        #flight,
+        #score-bar {
+          top: 84px;
+          left: 16px;
+        }
+        #detail {
+          top: auto;
+          bottom: 160px;
+        }
+        #walkbar span {
+          display: none;
+        }
+        #date {
+          min-width: 0;
+          font-size: 13px;
+          white-space: nowrap;
+        }
+        #time .plain {
+          padding-inline: 9px;
+        }
+        #range {
+          min-width: 0;
+        }
+        #play {
+          min-width: 0;
+        }
+        #date {
+          flex: none;
+        }
+        #time {
+          gap: 8px;
+          padding: 10px;
+        }
+      }
+    </style>
+    <script type="importmap">
+      { "imports": { "three": "./three.module.js", "three/addons/": "./addons/" } }
+    </script>
+  </head>
+  <body>
+    <div id="labels" aria-hidden="true"></div>
+
+    <main id="intro" class="panel">
+      <h1>Commit City</h1>
+      <p id="lead">
+        Incolla il link di una repo e cammina nella città costruita dai suoi commit. Con un nome
+        utente ottieni la metropoli di tutte le sue repo.
+      </p>
+      <form id="form">
+        <label for="link">Link GitHub o GitLab, oppure nome utente</label>
+        <input
+          id="link"
+          name="repo"
+          required
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+          placeholder="https://github.com/utente/progetto"
+        />
+        <button id="go">Costruisci la città</button>
+      </form>
+      <p id="status" role="status"></p>
+      <div class="samples">
+        <span>Prova con</span>
+        <button type="button" data-repo="https://github.com/expressjs/express">express</button>
+        <button type="button" data-repo="https://github.com/pmndrs/zustand">zustand</button>
+        <button type="button" data-repo="https://gitlab.com/gitlab-org/cli">gitlab cli</button>
+        <button type="button" data-repo="https://github.com/torvalds">tutto torvalds</button>
+      </div>
+    </main>
+
+    <aside id="side" class="panel" hidden>
+      <h2 id="name"></h2>
+      <p id="summary"></p>
+      <p id="forecast"></p>
+      <table id="score" hidden></table>
+      <input
+        id="search"
+        type="search"
+        aria-label="Cerca nei commit"
+        placeholder="Cerca: login, v2.0, un nome"
+        autocomplete="off"
+        spellcheck="false"
+      />
+      <p id="found" role="status"></p>
+      <div class="switch" role="group" aria-label="Colora per">
+        <button id="by-folder" aria-pressed="true">Cartelle</button>
+        <button id="by-author" aria-pressed="false">Persone</button>
+        <button id="by-risk" aria-pressed="false">Rischi</button>
+      </div>
+      <p id="note" hidden>
+        Correzioni negli ultimi sei mesi di attività. Dove esce il fumo, il codice si rompe spesso.
+      </p>
+      <ul id="districts"></ul>
+      <p id="help">
+        Trascina per spostarti, tasto destro per ruotare, rotella per avvicinarti, frecce per
+        camminare.
+      </p>
+      <button id="other" class="plain">Cambia repo</button>
+    </aside>
+
+    <div id="tools" class="panel" role="toolbar" aria-label="Strumenti" hidden>
+      <button id="walk" class="plain">Cammina</button>
+      <button id="fly" class="plain">Vola</button>
+      <button id="tour" class="plain">Visita guidata</button>
+      <button id="hunt" class="plain">Caccia al bug</button>
+      <button id="duel" class="plain">Sfida</button>
+      <button id="card" class="plain">Cartolina</button>
+      <button id="video" class="plain">Video</button>
+    </div>
+
+    <section id="detail" class="panel" aria-live="polite" hidden>
+      <button id="close" aria-label="Chiudi">×</button>
+      <h2 id="subject"></h2>
+      <p id="who"></p>
+      <p id="what"></p>
+      <a id="open" target="_blank" rel="noopener noreferrer">Apri il commit</a>
+    </section>
+
+    <div id="time" class="panel" hidden>
+      <button id="play" class="plain">Pausa</button>
+      <input id="range" type="range" min="0" step="any" aria-label="Linea del tempo" />
+      <span id="date"></span>
+      <button class="plain" popovertarget="settings">Effetti</button>
+      <button id="night" class="plain">Notte</button>
+    </div>
+
+    <form id="settings" popover aria-labelledby="settings-title">
+      <h2 id="settings-title">Effetti</h2>
+      <label class="master">
+        Effetti pesanti <input type="checkbox" role="switch" name="heavy" />
+      </label>
+      <fieldset id="heavy-group" aria-label="Effetti pesanti, uno per uno">
+        <label>Raggi di sole <input type="checkbox" role="switch" name="rays" /></label>
+        <label>Aloni di luce <input type="checkbox" role="switch" name="bloom" /></label>
+        <label>Ombre <input type="checkbox" role="switch" name="shadows" /></label>
+        <label>Persone e arredo <input type="checkbox" role="switch" name="street" /></label>
+      </fieldset>
+      <label>Meteo <input type="checkbox" role="switch" name="weather" /></label>
+      <label>Stagioni <input type="checkbox" role="switch" name="seasons" /></label>
+      <label>Effetto plastico <input type="checkbox" role="switch" name="miniature" /></label>
+      <label>
+        Nitidezza
+        <select name="level">
+          <option value="">Automatica</option>
+          <option value="0">Massima</option>
+          <option value="1">Alta</option>
+          <option value="2">Media</option>
+          <option value="3">Leggera</option>
+        </select>
+      </label>
+      <p id="rate"></p>
+    </form>
+
+    <datalist id="gallery"></datalist>
+    <dialog id="rival" aria-labelledby="rival-title">
+      <form id="rival-form">
+        <h2 id="rival-title">Scegli la città sfidante</h2>
+        <label for="rival-link">Link GitHub o GitLab, oppure nome utente</label>
+        <input
+          id="rival-link"
+          list="gallery"
+          required
+          autocomplete="off"
+          autocapitalize="off"
+          spellcheck="false"
+        />
+        <p id="rival-status" role="status"></p>
+        <div class="row">
+          <button id="rival-go" class="main">Inizia la sfida</button>
+          <button id="rival-close" type="button" class="plain">Annulla</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="result" aria-labelledby="result-title">
+      <h2 id="result-title"></h2>
+      <p id="result-text"></p>
+      <div class="row">
+        <button id="again" class="main">Gioca ancora</button>
+        <button id="result-close" class="plain">Torna alla città</button>
+      </div>
+    </dialog>
+
+    <section id="guide" class="panel" aria-live="polite" hidden>
+      <h2 id="guide-title"></h2>
+      <p id="guide-text"></p>
+      <div>
+        <span id="guide-step"></span>
+        <button id="guide-stop" class="plain">Fine visita</button>
+        <button id="guide-next" class="plain">Avanti</button>
+      </div>
+    </section>
+
+    <div id="score-bar" class="panel" hidden>
+      <strong id="caught"></strong>
+      <span id="clock"></span>
+      <span id="trail"><i aria-hidden="true">↑</i> <span id="far"></span></span>
+    </div>
+
+    <div id="aim" hidden></div>
+    <div id="walkbar" class="panel" hidden>
+      <button id="leave" class="plain">Torna in alto</button>
+      <span id="how"></span>
+    </div>
+    <div id="flight" class="panel" hidden>
+      <span id="speed"></span>
+      <span id="altitude"></span>
+    </div>
+    <div id="sign" class="panel" hidden><strong></strong><span></span></div>
+    <button id="ahead" class="panel" hidden>Avanti</button>
+
+    <div id="tip" class="panel" hidden></div>
+    <script type="module" src="./city.js"></script>
+  </body>
+</html>
