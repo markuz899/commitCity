@@ -19,6 +19,20 @@ const MAX_REPOS = 24;
 
 /** Quante richieste restano, secondo l'ultima risposta. */
 let left = Infinity;
+let resetAt = 0;
+
+function tooMany(at) {
+  const minutes = Math.ceil((at - Date.now()) / 60_000);
+  const wait = minutes > 0 ? `Riprova tra ${minutes} min` : "Riprova più tardi";
+  return new RepoError(
+    `Troppe richieste in poco tempo: il sito ne concede poche a chi non è registrato. ${wait}.`,
+  );
+}
+
+/** Meglio fermarsi prima che mostrare una città a metà. */
+function reserve(count) {
+  if (left < count) throw tooMany(resetAt);
+}
 
 async function ask(url) {
   let response;
@@ -31,14 +45,9 @@ async function ask(url) {
     response.headers.get(`x-ratelimit-${name}`) ?? response.headers.get(`ratelimit-${name}`);
   const remaining = Number(header("remaining") ?? Infinity);
   // La ricerca di GitHub ha un conteggio tutto suo.
-  if (header("resource") !== "search") left = remaining;
-  if (response.status === 429 || (response.status === 403 && remaining === 0)) {
-    const minutes = Math.ceil((Number(header("reset")) * 1000 - Date.now()) / 60_000);
-    const wait = minutes > 0 ? `Riprova tra ${minutes} min` : "Riprova più tardi";
-    throw new RepoError(
-      `Troppe richieste in poco tempo: il sito ne concede poche a chi non è registrato. ${wait}.`,
-    );
-  }
+  const reset = Number(header("reset")) * 1000;
+  if (header("resource") !== "search") [left, resetAt] = [remaining, reset];
+  if (response.status === 429 || (response.status === 403 && remaining === 0)) throw tooMany(reset);
   return response.ok ? response.json() : null;
 }
 
@@ -105,7 +114,8 @@ async function markFolders(api, parent, since, touched) {
   const names = await api.folders(parent);
   // Le cartelle nascoste sono le meno interessanti, se non c'è posto per tutte.
   names.sort((a, b) => a.startsWith(".") - b.startsWith("."));
-  const chosen = names.slice(0, Math.max(0, Math.min(MAX_FOLDERS, Math.floor(left / 2))));
+  const chosen = names.slice(0, MAX_FOLDERS);
+  reserve(chosen.length);
   await Promise.all(
     chosen.map(async (name) => {
       const query = `&path=${encodeURIComponent(name)}&since=${encodeURIComponent(since)}`;
@@ -212,7 +222,8 @@ async function listRepos({ host, user }) {
 async function loadUser(target) {
   const links = await listRepos(target);
   if (!links) throw new RepoError(`Non trovo nessun utente "${target.user}" su ${target.host}.`);
-  const chosen = links.slice(0, Math.min(MAX_REPOS, left)).map(parseRepoUrl);
+  const chosen = links.slice(0, MAX_REPOS).map(parseRepoUrl);
+  reserve(chosen.length);
   const loaded = await Promise.all(
     chosen.map((repo) => loadRepo(repo, { maxPages: 1, detailed: false }).catch(() => null)),
   );

@@ -240,3 +240,19 @@ test("online: cartelle, merge e release arrivano dalle API", async (t) => {
   ]);
   assert.deepEqual(city.links, [{ between: ["docs", "src"], count: 1 }]);
 });
+
+test("online: con poche richieste rimaste si ferma invece di mostrare mezza città", async (t) => {
+  const headers = {
+    "x-ratelimit-remaining": "1",
+    "x-ratelimit-reset": String(Math.floor(Date.now() / 1000) + 600),
+  };
+  const day = { name: "Ada", date: "2026-01-01T10:00:00Z" };
+  const commits = [
+    { sha: "1a", parents: [], commit: { message: "a", author: day, committer: day } },
+  ];
+  const tree = ["src", "docs", "tests"].map((name) => ({ path: name, type: "tree" }));
+  t.mock.method(globalThis, "fetch", async (link) =>
+    Response.json(/trees/.test(link) ? { tree } : /tags/.test(link) ? [] : commits, { headers }),
+  );
+  await assert.rejects(loadRemote("https://github.com/a/b"), /Riprova tra 10 min/);
+});
